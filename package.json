@@ -1,0 +1,22 @@
+{
+  "name": "csvdock",
+  "version": "1.0.0",
+  "description": "日本の業務CSVを、壊さずに読み書きするライブラリ",
+  "main": "csvdock.js",
+  "unpkg": "csvdock.min.js",
+  "jsdelivr": "csvdock.min.js",
+  "files": [
+    "csvdock.js",
+    "csvdock.min.js"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monou-jp/csvdock.git"
+  },
+  "homepage": "https://monou-jp.github.io/csvdock/",
+  "author": "門王 (https://monou.jp)",
+  "license": "BSD-3-Clause"
+}
