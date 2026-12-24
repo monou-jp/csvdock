@@ -40,7 +40,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:check": "node scripts/build.mjs --check",
-    "test": "node --test test/",
+    "test": "node --test",
     "prepublishOnly": "npm run build:check && npm test"
   },
   "engines": {
