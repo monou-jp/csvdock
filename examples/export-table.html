@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CsvDock 見本: 画面の表を CSV で保存</title>
+<style>
+  body { font: 16px/1.7 system-ui, "Yu Gothic UI", Meiryo, sans-serif; margin: 2rem; color: #1b2a36; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #c8d1d9; padding: .4rem .7rem; text-align: left; }
+  th { background: #f3f6f8; }
+  button { font: inherit; padding: .4rem 1rem; margin-right: .5rem; }
+  .err { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>画面の表を CSV で保存する</h1>
+<p>ボタンに属性を付けるだけで、表を CSV にできます。保存の処理に JavaScript は要りません（下の script はイベントの見本です）。</p>
+
+<table id="list">
+  <thead>
+    <tr><th>患者番号</th><th>氏名</th><th>部屋</th><th>備考</th><th data-csvdock-ignore>操作</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>00123</td><td>髙橋　一郎</td><td>3-1</td><td>=1+1</td><td data-csvdock-ignore><button type="button">編集</button></td></tr>
+    <tr><td>00124</td><td>𠮷田 花子</td><td>3-2</td><td>家族連絡 済<br>要確認</td><td data-csvdock-ignore><button type="button">編集</button></td></tr>
+    <tr><td data-csvdock-value="00125">00125 <span data-csvdock-ignore>★</span></td><td>山田 太郎</td><td>4-1</td><td>1月2日 入院</td><td data-csvdock-ignore><button type="button">編集</button></td></tr>
+  </tbody>
+</table>
+
+<!-- 1. Shift_JIS（古い Excel や、取引先のシステム向け） -->
+<button data-csvdock-export="#list" data-filename="患者一覧_{date}.csv" data-encoding="sjis">Shift_JIS で保存</button>
+<!-- 2. BOM つき UTF-8 + Excel に値を変えさせない（先頭ゼロ・3-1 など） -->
+<button data-csvdock-export="#list" data-filename="患者一覧_{date}_{time}.csv" data-excel-text="true">Excel 向けに保存</button>
+<!-- 3. タブ区切り -->
+<button data-csvdock-export="#list" data-filename="患者一覧.tsv" data-delimiter="tab" data-encoding="utf-8">TSV で保存</button>
+
+<p id="msg" class="err" aria-live="polite"></p>
+
+<script src="../csvdock.js"></script>
+<script>
+  // 書き出す直前に、行を足したり、取り消したりできる
+  document.addEventListener('csvdock:beforeexport', function (e) {
+    e.detail.rows.push(['', '', '', '出力日時: ' + new Date().toLocaleString('ja-JP')]);
+  });
+  // Shift_JIS にない文字を置き換えたら知らせる
+  document.addEventListener('csvdock:export', function (e) {
+    document.getElementById('msg').textContent = e.detail.unmappable.length
+      ? 'Shift_JIS にないため「〓」に置き換えた文字: ' + e.detail.unmappable.join(' ')
+      : '';
+  });
+  document.addEventListener('csvdock:error', function (e) {
+    document.getElementById('msg').textContent = '保存できませんでした: ' + e.detail.error.message;
+  });
+</script>
+</body>
+</html>

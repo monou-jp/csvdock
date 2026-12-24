@@ -1,0 +1,37 @@
+name: 不具合の報告
+description: 期待どおりに動かないときに
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        報告ありがとうございます。**個人情報・業務データを含む CSV はそのまま貼らないでください。** 値を置き換えた見本で再現できるか確かめてから送ってください。
+        セキュリティに関わる問題は、Issue ではなく [SECURITY.md](https://github.com/monou-jp/csvdock/blob/main/SECURITY.md) の方法で連絡してください。
+  - type: input
+    id: version
+    attributes:
+      label: CsvDock の版
+      placeholder: "1.1.0（CsvDock.version で確認できます）"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 動かした環境
+      placeholder: "Chrome 140 / Windows 11、Node.js 22 など"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現する手順・コード
+      description: 最小限のコードと、入力の CSV（置き換えた見本）を書いてください
+      render: js
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した結果と、実際の結果
+    validations:
+      required: true

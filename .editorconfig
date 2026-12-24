@@ -1,0 +1,26 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,md,mjs,ts}]
+indent_size = 2
+
+[test/**.js]
+indent_size = 2
+
+[bin/**.js]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[examples/data/*.csv]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset

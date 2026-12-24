@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CSV 点検・変換ツール | CsvDock</title>
+<meta name="description" content="CSVの文字コード・列ずれ・Shift_JISにない文字・数式に見える値を調べ、Shift_JISやExcel向けのUTF-8に変換します。ファイルはブラウザの外に送信しません。">
+<link rel="canonical" href="https://monou-jp.github.io/csvdock/tool.html">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b5c7a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CSV 点検・変換ツール | CsvDock">
+<meta property="og:description" content="文字コード・列ずれ・Shift_JISにない文字を調べて、Shift_JISやExcel向けに変換。ファイルは外部に送信しません。">
+<meta property="og:url" content="https://monou-jp.github.io/csvdock/tool.html">
+<meta property="og:image" content="https://monou-jp.github.io/csvdock/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/site.css">
+<script src="csvdock.js" defer></script>
+<script src="assets/tool.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ</a>
+<header class="bar"><div class="w">
+  <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b5c7a"/><path d="M8 9h16M8 16h16M8 23h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="23" r="3" fill="#f0a500"/></svg>CsvDock</a>
+  <nav aria-label="サイト内">
+    <a href="./#problems">解決できること</a><a href="./#start">導入</a><a href="./#api">API</a><a href="tool.html" aria-current="page">変換ツール</a><a href="https://github.com/monou-jp/csvdock">GitHub</a>
+  </nav>
+</div></header>
+
+<main id="main" class="w">
+<section class="blk">
+  <h1>CSV 点検・変換ツール</h1>
+  <p>CSV の文字コード・列ずれ・Shift_JIS にない文字・数式に見える値を調べ、Shift_JIS や Excel 向けの形式に変換します。
+    <strong>ファイルはこのブラウザの中だけで処理し、どこにも送信しません。</strong>（このページは通信を禁止する設定で配信しています）</p>
+
+  <div class="drop" id="drop">
+    <p><strong>CSV ファイルをここにドロップ</strong>するか、選んでください</p>
+    <p><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" aria-label="CSVファイルを選ぶ"></p>
+    <p><button type="button" class="btn sub" id="sample">問題のある見本で試す</button></p>
+  </div>
+
+  <div class="form" role="group" aria-label="読み込みの設定">
+    <label>読み込みの文字コード
+      <select id="inEnc">
+        <option value="auto">自動判定</option><option value="sjis">Shift_JIS（CP932）</option><option value="utf-8">UTF-8</option>
+        <option value="euc-jp">EUC-JP</option><option value="utf-16le">UTF-16LE</option><option value="utf-16be">UTF-16BE</option>
+      </select></label>
+    <label>区切り文字
+      <select id="inDelim"><option value="auto">自動判定</option><option value=",">カンマ</option><option value="tab">タブ</option><option value=";">セミコロン</option></select></label>
+  </div>
+</section>
+
+<section id="report" hidden aria-live="polite">
+  <h2>点検の結果</h2>
+  <dl class="summary" id="summary"></dl>
+  <ul class="issues" id="issues"></ul>
+
+  <h2>変換して保存</h2>
+  <div class="form" role="group" aria-label="書き出しの設定">
+    <label>文字コード
+      <select id="outEnc">
+        <option value="utf-8-bom">UTF-8（BOM つき・Excel 向け）</option><option value="sjis">Shift_JIS（CP932）</option>
+        <option value="utf-8">UTF-8（BOM なし）</option><option value="utf-16">UTF-16LE</option>
+      </select></label>
+    <label>区切り文字
+      <select id="outDelim"><option value="same">読み込みと同じ</option><option value=",">カンマ</option><option value="tab">タブ</option><option value=";">セミコロン</option></select></label>
+    <label>改行
+      <select id="outNl"><option value="crlf">CRLF（Windows）</option><option value="lf">LF</option></select></label>
+    <label>数式に見える値
+      <select id="outFormula"><option value="escape">先頭に ' を付ける</option><option value="none">そのまま</option><option value="error">あれば保存しない</option></select></label>
+    <label class="check"><input type="checkbox" id="outExcel"> Excel が変えてしまう値を ="..." にする</label>
+    <label>ファイル名<input type="text" id="outName" value="converted.csv" spellcheck="false"></label>
+  </div>
+  <p><button type="button" class="btn" id="save">変換して保存</button> <span id="saveMsg" aria-live="polite"></span></p>
+
+  <h2>中身（先頭 <span id="shown">0</span> 行）</h2>
+  <p class="warn">色の付いたセルは、数式に見える値か、Excel で開くと変わってしまう値です。</p>
+  <div class="preview" id="preview" tabindex="0" aria-label="CSVの中身"></div>
+</section>
+</main>
+
+<footer><div class="w">
+  <p>このツールは <a href="./">CsvDock</a> で作っています。同じ機能をコマンドラインでも使えます（<code>csvdock check</code> / <code>csvdock convert</code>）。</p>
+  <p><a href="https://github.com/monou-jp/csvdock">GitHub</a> ・ BSD 3-Clause License ・ 制作: <a href="https://monou.jp">門王</a></p>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,19 @@
+name: 機能の提案
+description: あると助かる機能や、改善の案
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること
+      description: どんな業務・場面で、何に困っているかを書いてください
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: こうなるとよい、という案
+  - type: textarea
+    id: alt
+    attributes:
+      label: いまの回避策

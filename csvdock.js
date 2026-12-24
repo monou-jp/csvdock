@@ -1,5 +1,5 @@
 /*!
- * CsvDock v1.0.0 - 日本の業務CSVを、壊さずに読み書きするライブラリ
+ * CsvDock v1.1.0 - 日本の業務CSVを、壊さずに読み書きするライブラリ
  * Copyright (c) 2026 門王 (https://monou.jp)
  * SPDX-License-Identifier: BSD-3-Clause
  *
@@ -33,11 +33,11 @@
     var api = factory(root);
     if (typeof module === 'object' && module.exports) module.exports = api;
     else root.CsvDock = api;
-})(typeof window !== 'undefined' ? window : this, function (window) {
+})(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : typeof window !== 'undefined' ? window : this, function (root) {
     'use strict';
 
-    var document = window && window.document;
-    var VERSION = '1.0.0';
+    var document = root && root.document;
+    var VERSION = '1.1.0';
     function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
     // ---------- 文字コード ----------
@@ -111,7 +111,7 @@
         var s = String(e).toLowerCase().replace(/[\s_]/g, '-');
         if (/^(shift-?jis|sjis|cp932|ms932|windows-31j|x-sjis|ansi)$/.test(s)) return 'shift_jis';
         if (/^utf-?8$/.test(s)) return 'utf-8';
-        if (/^utf-?8-(bom|sig)$/.test(s)) return 'utf-8-bom';
+        if (/^utf-?8-?(bom|sig)$/.test(s)) return 'utf-8-bom';
         if (/^utf-?16(-?le)?$/.test(s)) return 'utf-16le';
         if (/^utf-?16-?be$/.test(s)) return 'utf-16be';
         if (/^euc-?jp$/.test(s)) return 'euc-jp';
@@ -127,6 +127,16 @@
         var bad = (s.match(/[\uFF61-\uFF9F\uE000-\uF8FF]/g) || []).length;
         return (good - bad * 2) / (s.length || 1);
     }
+    // BOM のない UTF-16。英数字が多い CSV では、2バイトおきに 0x00 が並ぶ
+    function utf16NoBom(b) {
+        var n = Math.min(b.length, 4096) & ~1, ev = 0, od = 0, i;
+        if (n < 4) return null;
+        for (i = 0; i < n; i += 2) { if (b[i] === 0) ev++; if (b[i + 1] === 0) od++; }
+        n /= 2;
+        if (od > n * 0.3 && ev < n * 0.05) return 'utf-16le';
+        if (ev > n * 0.3 && od < n * 0.05) return 'utf-16be';
+        return null;
+    }
     function decode(bytes, encoding) {
         var b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), e, t, u;
         if (encoding && encoding !== 'auto') {
@@ -137,6 +147,7 @@
         if (b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return { text: new TextDecoder('utf-8').decode(b), encoding: 'utf-8-bom', sure: true };
         if (b[0] === 0xFF && b[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(b), encoding: 'utf-16le', sure: true };
         if (b[0] === 0xFE && b[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(b), encoding: 'utf-16be', sure: true };
+        if ((e = utf16NoBom(b)) && (t = tryDecode(b, e)) != null) return { text: t, encoding: e, sure: false };
         if ((t = tryDecode(b, 'utf-8')) != null) return { text: t, encoding: 'utf-8', sure: true };
         t = tryDecode(b, 'shift_jis'); u = tryDecode(b, 'euc-jp');
         if (t != null && (u == null || score(t) >= score(u))) return { text: t, encoding: 'shift_jis', sure: u == null };
@@ -157,10 +168,18 @@
 
     function parseText(text, o) {
         if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-        var d = o.delimiter && o.delimiter !== 'auto' ? o.delimiter : guessDelimiter(text);
+        // Excel が先頭に付ける「sep=;」の行。区切り文字の指定として扱い、データには含めない
+        var sep = /^sep=([^\r\n"])(\r\n|\r|\n|$)/i.exec(text), first = 1;
+        if (sep) { text = text.slice(sep[0].length); first = 2; }
+        var d = o.delimiter && o.delimiter !== 'auto' ? o.delimiter : sep ? sep[1] : guessDelimiter(text);
         if (d.length !== 1 || d === '"' || d === '\r' || d === '\n') throw new Error('CsvDock: 区切り文字は1文字で指定してください');
-        var rows = [], row = [], i = 0, n = text.length, warnings = [], nl = '', line = 1, field, s, e, rowLine = 1, lines = [];
-        function endRow() { rows.push(row); lines.push(rowLine); row = []; rowLine = line; }
+        var rows = [], row = [], i = 0, n = text.length, warnings = [], nl = '', line = first, field, s, e, rowLine = first, lines = [];
+        var limit = o.limit > 0 ? o.limit : 0, counted = 0, truncated = false;
+        function endRow() {
+            rows.push(row); lines.push(rowLine);
+            if (limit && (o.skipEmpty === false || row.some(function (v) { return v !== ''; })) && ++counted >= limit && i < n) { truncated = true; i = n; }
+            row = []; rowLine = line;
+        }
         while (i < n) {
             field = '';
             if (text[i] === '"') {
@@ -189,7 +208,7 @@
             nl = nl || e; i += e.length; line++;
             endRow();
         }
-        return { rows: rows, lines: lines, delimiter: d, newline: nl || '\r\n', warnings: warnings };
+        return { rows: rows, lines: lines, delimiter: d, newline: nl || '\r\n', warnings: warnings, truncated: truncated, sepLine: !!sep };
     }
 
     function unwrap(v) {
@@ -203,26 +222,45 @@
      */
     function parse(src, opts) {
         var o = opts || {}, dec = null, text = src;
-        if (typeof src !== 'string') { dec = decode(src, o.encoding); text = dec.text; }
-        var r = parseText(text, o), rows = r.rows, k, w = r.warnings, lines = r.lines;
+        if (typeof src !== 'string') {
+            if (!src || !(src instanceof ArrayBuffer || ArrayBuffer.isView(src) || Object.prototype.toString.call(src) === '[object ArrayBuffer]')) {
+                throw new TypeError('CsvDock: parse には文字列・ArrayBuffer・Uint8Array を渡してください');
+            }
+            dec = decode(ArrayBuffer.isView(src) && !(src instanceof Uint8Array) ? new Uint8Array(src.buffer, src.byteOffset, src.byteLength) : src, o.encoding);
+            text = dec.text;
+        }
+        var hasHead = o.header !== false;
+        var r = parseText(text, { delimiter: o.delimiter, skipEmpty: o.skipEmpty, limit: o.preview > 0 ? o.preview + (hasHead ? 1 : 0) : 0 });
+        var rows = r.rows, k, w = [], lines = r.lines, max = o.maxWarnings == null ? 100 : o.maxWarnings;
         var keep = rows.map(function (x) { return o.skipEmpty === false || x.some(function (v) { return v !== ''; }); });
         rows = rows.filter(function (x, i) { return keep[i]; });
         lines = lines.filter(function (x, i) { return keep[i]; });
         if (o.unwrapExcelText !== false) rows = rows.map(function (x) { return x.map(unwrap); });
         if (o.trim) rows = rows.map(function (x) { return x.map(function (v) { return v.trim(); }); });
-        var res = { rows: rows, header: null, records: null, encoding: dec ? dec.encoding : null, delimiter: r.delimiter, newline: r.newline, warnings: w };
+        var res = { rows: rows, header: null, records: null, encoding: dec ? dec.encoding : null, delimiter: r.delimiter, newline: r.newline, warnings: w, truncated: r.truncated };
         if (dec && dec.broken) w.push({ type: 'broken-encoding', message: '文字コードを正しく判定できませんでした。文字化けしている可能性があります' });
         else if (dec && !dec.sure) w.push({ type: 'guessed-encoding', message: '文字コードを ' + dec.encoding + ' と推定しました' });
-        if (!rows.length) { if (o.header !== false) { res.header = []; res.records = []; } return res; }
+        w.push.apply(w, r.warnings);
+        function finish() {
+            if (max >= 0 && w.length > max) {
+                var rest = w.length - max;
+                w.length = max;
+                w.push({ type: 'too-many-warnings', message: 'ほかに ' + rest + ' 件の警告があります', count: rest });
+            }
+            return res;
+        }
+        if (!rows.length) { if (hasHead) { res.header = []; res.records = []; } return finish(); }
         var width = rows[0].length;
         for (k = 1; k < rows.length; k++) {
-            if (rows[k].length !== width) w.push({ type: 'column-count', line: lines[k], message: lines[k] + '行目の列数が違います（' + rows[k].length + '列 / 見出し' + width + '列）' });
+            if (rows[k].length !== width) w.push({ type: 'column-count', line: lines[k], message: lines[k] + '行目の列数が違います（' + rows[k].length + '列 / ' + (hasHead ? '見出し' : '1行目 ') + width + '列）' });
         }
         if (o.header !== false) {
-            var used = Object.create(null);
+            // next[base] で続きの番号を覚え、同じ見出しが大量にあっても O(n) で済ませる
+            var used = Object.create(null), next = Object.create(null);
             res.header = rows[0].map(function (h, i) {
-                var base = h.trim() || '列' + (i + 1), name = base, n = 2;
+                var base = h.trim() || '列' + (i + 1), name = base, n = next[base] || 2;
                 while (used[name]) name = base + '_' + n++;
+                if (name !== base) next[base] = n;
                 if (name !== base) w.push({ type: 'duplicate-header', message: '見出し「' + base + '」が重複しているため「' + name + '」にしました' });
                 used[name] = true;
                 return name;
@@ -234,7 +272,7 @@
                 return rec;
             });
         }
-        return res;
+        return finish();
     }
 
     function read(file, opts) {
@@ -246,38 +284,46 @@
 
     // ---------- 書き出し ----------
     function risky(v) {
-        if (!/^[\s\u3000]*[=+\-@＝＋－＠]|^[\t\r\n]/.test(v)) return false;
+        if (!/^[\s　]*[=+\-@＝＋－＠]|^[\t\r\n]/.test(v)) return false;
         return !/^[+\-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?%?$/.test(v);      // -5 や +1,200 のような数値はそのまま
     }
-    // Excel が勝手に変えてしまう値か（先頭ゼロ・12桁以上・日付に見えるもの・指数表記）
+    // Excel が勝手に変えてしまう値か（先頭ゼロ・12桁以上・日付に見えるもの・指数表記・括弧つきの数・「4月1日」）
     function fragile(v) {
-        return /^0\d+$/.test(v) || /^\d{12,}$/.test(v) || /^\d{1,4}[-\/]\d{1,2}([-\/]\d{1,4})?$/.test(v) || /^\d+[eE]\d+$/.test(v);
+        return /^0\d+$/.test(v) || /^\d{12,}$/.test(v) || /^\d{1,4}[-\/]\d{1,2}([-\/]\d{1,4})?$/.test(v) ||
+            /^\d+(\.\d+)?[eE][+\-]?\d+$/.test(v) || /^\(\d+(\.\d+)?\)$/.test(v) || /^\d{1,2}月\d{1,2}日$/.test(v);
     }
+    function colKey(c) { return c != null && typeof c === 'object' ? String(c.key) : String(c); }
+    function colLabel(c) { return c != null && typeof c === 'object' ? String(c.label == null ? c.key : c.label) : String(c); }
 
     /**
      * @param {Array<Array>|Array<Object>} data
+     * columns  : ['列名', …] または [{ key: 'id', label: '患者番号' }, …]
      * formula  : 'escape'（既定・先頭に ' を付ける） / 'none' / 'error'
      * excelText: false（既定） / true（Excel が変えてしまう値だけ） / ['列名', …]（指定列は必ず文字列扱い）
      */
     function stringify(data, opts) {
-        var o = opts || {}, d = o.delimiter || ',', nl = o.newline || '\r\n', cols = o.columns || null, rows, head = null;
+        var o = opts || {}, d = o.delimiter || ',', nl = o.newline || '\r\n', cols = o.columns || null, rows, head = null, keys = null;
         var formula = o.formula || 'escape';
+        if (!data || typeof data.length !== 'number') throw new TypeError('CsvDock: stringify には配列を渡してください');
         if (['escape', 'none', 'error'].indexOf(formula) < 0) throw new Error('CsvDock: formula は escape / none / error です');
+        if (d.length !== 1 || d === '"' || d === '\r' || d === '\n') throw new Error('CsvDock: 区切り文字は1文字で指定してください');
         if (data.length && !Array.isArray(data[0])) {
             if (!cols) {
                 cols = []; var seen = Object.create(null);
-                data.forEach(function (r) { Object.keys(r).forEach(function (k) { if (!seen[k]) { seen[k] = 1; cols.push(k); } }); });
+                Array.prototype.forEach.call(data, function (r) { Object.keys(r || {}).forEach(function (k) { if (!seen[k]) { seen[k] = 1; cols.push(k); } }); });
             }
-            head = cols;
-            rows = data.map(function (r) { return cols.map(function (c) { return r[c]; }); });
-        } else { rows = data; head = o.columns || null; }
+            keys = cols.map(colKey);
+            head = cols.map(colLabel);
+            rows = Array.prototype.map.call(data, function (r) { r = r || {}; return keys.map(function (c) { return has(r, c) ? r[c] : undefined; }); });
+        } else { rows = data; head = cols ? cols.map(colLabel) : null; keys = cols ? cols.map(colKey) : null; }
         var names = head || (Array.isArray(o.excelText) && rows[0]) || [];
+        function textCol(i) { return o.excelText.indexOf(names[i]) >= 0 || !!(keys && o.excelText.indexOf(keys[i]) >= 0); }
         function cell(v, i, isHead) {
             if (v == null) v = '';
             else if (v instanceof Date) v = isNaN(v) ? '' : v.getFullYear() + '-' + ('0' + (v.getMonth() + 1)).slice(-2) + '-' + ('0' + v.getDate()).slice(-2);
             v = String(v);
             var asText = !isHead && v !== '' && v.length <= 255 && !/[\r\n]/.test(v) &&
-                (o.excelText === true ? fragile(v) : Array.isArray(o.excelText) && o.excelText.indexOf(names[i]) >= 0);
+                (o.excelText === true ? fragile(v) : Array.isArray(o.excelText) && textCol(i));
             if (asText) v = '="' + v.replace(/"/g, '""') + '"';
             else if (formula !== 'none' && risky(v)) {
                 if (formula === 'error') throw new Error('CsvDock: 数式として実行されるおそれのある値です: ' + v.slice(0, 40));
@@ -285,7 +331,7 @@
             }
             return o.quote === 'all' || v.indexOf(d) >= 0 || /["\r\n]|^\s|\s$/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
         }
-        var out = rows.map(function (r, ri) {
+        var out = Array.prototype.map.call(rows, function (r, ri) {
             var isHead = !head && ri === 0 && Array.isArray(o.excelText);
             return Array.prototype.map.call(r, function (v, i) { return cell(v, i, isHead); }).join(d);
         });
@@ -293,20 +339,48 @@
         return out.length ? out.join(nl) + nl : '';
     }
 
+    var MIME = { 'shift_jis': 'shift_jis', 'utf-8': 'utf-8', 'utf-8-bom': 'utf-8', 'utf-16le': 'utf-16le' };
     function toBlob(data, opts) {
-        var o = opts || {}, r = encode(typeof data === 'string' ? data : stringify(data, o), o.encoding, o);
-        return { blob: new Blob([r.bytes], { type: 'text/csv' }), unmappable: r.unmappable };
+        var o = opts || {}, enc = normEnc(o.encoding || 'utf-8-bom');
+        var r = encode(typeof data === 'string' ? data : stringify(data, o), enc, o);
+        var type = (o.delimiter === '\t' ? 'text/tab-separated-values' : 'text/csv') + ';charset=' + MIME[enc];
+        return { blob: new Blob([r.bytes], { type: type }), unmappable: r.unmappable };
     }
     function download(filename, data, opts) {
+        if (!document) throw new Error('CsvDock: download はブラウザでだけ使えます。Node.js では stringify と encode を使ってください');
         var r = toBlob(data, opts), a = document.createElement('a'), url = URL.createObjectURL(r.blob);
-        a.href = url; a.download = filename || 'data.csv'; a.style.display = 'none';
+        a.href = url; a.download = filename || 'data.csv'; a.rel = 'noopener'; a.style.display = 'none';
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
         return { unmappable: r.unmappable };
     }
 
+    // セルの文字。<br> は改行にし、data-csvdock-ignore の付いた要素（アイコンなど）は除く。
+    // 全角スペースは値の一部なので残す（\s で潰すと「山田　太郎」が「山田 太郎」に変わってしまう）
+    function cellText(c) {
+        var out = '';
+        (function walk(n) {
+            for (var x = n.firstChild; x; x = x.nextSibling) {
+                if (x.nodeType === 3) out += x.nodeValue.replace(/[ \t\r\n\f ]+/g, ' ');
+                else if (x.nodeType === 1) {
+                    if (x.tagName === 'BR') out += '\n';
+                    else if (!x.hasAttribute('data-csvdock-ignore') && !/^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(x.tagName)) walk(x);
+                }
+            }
+        })(c);
+        return out.split('\n').map(function (s) { return s.replace(/ {2,}/g, ' ').replace(/^ | $/g, ''); }).join('\n').replace(/^\n+|\n+$/g, '');
+    }
+    // パスワードやファイル選択の値は書き出さない
+    var NO_VALUE = /^(password|file|button|submit|reset|image)$/;
+    function fieldValue(f) {
+        if (f.tagName === 'SELECT') return Array.prototype.filter.call(f.options, function (x) { return x.selected; }).map(function (x) { return x.text; }).join(', ');
+        if (f.type === 'checkbox' || f.type === 'radio') return f.checked ? '1' : '';
+        return f.value;
+    }
+
     // <table> を2次元配列に。colspan / rowspan は左上のセルにだけ値を入れる
     function fromTable(table) {
+        if (!table || !table.rows) throw new TypeError('CsvDock: fromTable には <table> 要素を渡してください');
         var rows = [], y = 0;
         Array.prototype.forEach.call(table.rows, function (tr) {
             if (tr.hasAttribute('data-csvdock-ignore')) return;
@@ -314,13 +388,15 @@
             Array.prototype.forEach.call(tr.cells, function (c) {
                 if (c.hasAttribute('data-csvdock-ignore')) return;
                 while (row[x] !== undefined) x++;
-                var v = c.getAttribute('data-csvdock-value'), i, j;
+                var v = c.getAttribute('data-csvdock-value'), i, j, rs = Math.max(1, c.rowSpan || 1), cs = Math.max(1, c.colSpan || 1);
                 if (v == null) {
-                    var f = c.querySelector('input:not([type=hidden]),select,textarea');
-                    v = f ? (f.type === 'checkbox' || f.type === 'radio' ? (f.checked ? '1' : '') : f.tagName === 'SELECT' ? (f.selectedOptions[0] || {}).text || '' : f.value) : c.textContent.replace(/\s+/g, ' ').trim();
+                    var f = Array.prototype.filter.call(c.querySelectorAll('input,select,textarea'), function (e) {
+                        return e.type !== 'hidden' && !NO_VALUE.test(e.type) && !e.closest('[data-csvdock-ignore]');
+                    })[0];
+                    v = f ? fieldValue(f) : cellText(c);
                 }
-                for (i = 0; i < c.rowSpan; i++) for (j = 0; j < c.colSpan; j++) { rows[y + i] = rows[y + i] || []; rows[y + i][x + j] = i || j ? '' : v; }
-                x += c.colSpan;
+                for (i = 0; i < rs; i++) for (j = 0; j < cs; j++) { rows[y + i] = rows[y + i] || []; rows[y + i][x + j] = i || j ? '' : v; }
+                x += cs;
             });
             y++;
         });
@@ -328,21 +404,46 @@
         return rows.slice(0, y).map(function (r) { for (var i = 0; i < w; i++) if (r[i] === undefined) r[i] = ''; return r; });
     }
 
-    // <button data-csvdock-export="#table" data-filename="一覧.csv" data-encoding="sjis">
-    if (document) document.addEventListener('click', function (ev) {
-        var b = ev.target.closest && ev.target.closest('[data-csvdock-export]');
-        if (!b) return;
-        var t = document.querySelector(b.getAttribute('data-csvdock-export'));
-        if (!t) { console.error('CsvDock: 表が見つかりません', b); return; }
-        ev.preventDefault();
-        var x = b.getAttribute('data-excel-text');
-        var name = (b.getAttribute('data-filename') || 'data.csv').replace('{date}', (function (d) { return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2); })(new Date()));
-        var r = download(name, fromTable(t), {
-            encoding: b.getAttribute('data-encoding') || 'utf-8-bom',
-            excelText: x == null ? false : x === '' || x === 'true' ? true : x.split(',').map(function (s) { return s.trim(); })
-        });
-        b.dispatchEvent(new CustomEvent('csvdock:export', { bubbles: true, detail: r }));
-    });
+    function pad(n) { return ('0' + n).slice(-2); }
+    function fileName(name, now) {
+        return name.replace(/\{date\}/g, now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()))
+            .replace(/\{time\}/g, pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()));
+    }
 
-    return { version: VERSION, parse: parse, read: read, decode: decode, stringify: stringify, encode: encode, toBlob: toBlob, download: download, fromTable: fromTable };
+    // <button data-csvdock-export="#table" data-filename="一覧.csv" data-encoding="sjis">
+    //   csvdock:beforeexport … 取り消せる。detail.rows / filename / options を書き換えられる
+    //   csvdock:export       … detail.unmappable / filename / rows
+    //   csvdock:error        … detail.error
+    function onClick(ev) {
+        var b = ev.target && ev.target.closest && ev.target.closest('[data-csvdock-export]');
+        if (!b) return;
+        ev.preventDefault();
+        function fail(err) {
+            console.error(err, b);
+            b.dispatchEvent(new CustomEvent('csvdock:error', { bubbles: true, detail: { error: err } }));
+        }
+        var t, sel = b.getAttribute('data-csvdock-export');
+        try { t = document.querySelector(sel); } catch (e) { return fail(new Error('CsvDock: セレクタが正しくありません: ' + sel)); }
+        if (!t) return fail(new Error('CsvDock: 表が見つかりません: ' + sel));
+        try {
+            var x = b.getAttribute('data-excel-text'), dl = b.getAttribute('data-delimiter');
+            var opts = {
+                encoding: b.getAttribute('data-encoding') || 'utf-8-bom',
+                excelText: x == null ? false : x === '' || x === 'true' ? true : x.split(',').map(function (s) { return s.trim(); }),
+                formula: b.getAttribute('data-formula') || undefined,
+                quote: b.getAttribute('data-quote') || undefined,
+                delimiter: dl == null ? undefined : /^(tab|\\t|\t)$/i.test(dl) ? '\t' : dl
+            };
+            var detail = { table: t, rows: fromTable(t), filename: fileName(b.getAttribute('data-filename') || 'data.csv', new Date()), options: opts };
+            if (!b.dispatchEvent(new CustomEvent('csvdock:beforeexport', { bubbles: true, cancelable: true, detail: detail }))) return;
+            var r = download(detail.filename, detail.rows, detail.options);
+            b.dispatchEvent(new CustomEvent('csvdock:export', { bubbles: true, detail: { unmappable: r.unmappable, filename: detail.filename, rows: detail.rows.length } }));
+        } catch (e) { fail(e); }
+    }
+    if (document && document.addEventListener) document.addEventListener('click', onClick);
+
+    return {
+        version: VERSION, parse: parse, read: read, decode: decode, stringify: stringify, encode: encode,
+        toBlob: toBlob, download: download, fromTable: fromTable
+    };
 });

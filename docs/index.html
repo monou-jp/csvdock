@@ -1,81 +1,264 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CsvDock | 日本の業務CSVを、壊さずに読み書きするライブラリ</title><meta name="description" content="文字コードの判定、Shift_JISでの書き出し、先頭ゼロの保持、数式インジェクション対策を1ファイルにまとめました。データを外部に送らず、ブラウザの中だけで処理します。"><link rel="canonical" href="https://monou-jp.github.io/csvdock/">
-<meta property="og:type" content="website"><meta property="og:title" content="CsvDock | 日本の業務CSVを、壊さずに読み書きするライブラリ"><meta property="og:description" content="文字コードの判定、Shift_JISでの書き出し、先頭ゼロの保持、数式インジェクション対策を1ファイルにまとめました。データを外部に送らず、ブラウザの中だけで処理します。"><meta property="og:url" content="https://monou-jp.github.io/csvdock/"><meta property="og:image" content="https://monou-jp.github.io/csvdock/img/og.png"><meta name="twitter:card" content="summary_large_image">
-<style>
-:root{--ink:#1b2a36;--sub:#526371;--line:#d3dbe2;--soft:#f3f6f8;--key:#0b5c7a}*{box-sizing:border-box}html{scroll-padding-top:1rem}
-body{margin:0;color:var(--ink);background:#fff;font:16px/1.8 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,sans-serif}.w{max-width:72rem;margin:0 auto;padding:0 1.25rem}
-.top{background:var(--key);color:#fff;padding:2.75rem 0 2.25rem}.top h1{margin:0;font:700 2.5rem/1.2 Consolas,Menlo,monospace}.top p{margin:.6rem 0 0;max-width:46em}.top .t{font-size:1.2rem;font-weight:700}.top .meta{font-size:.92rem;opacity:.9}.top nav{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem}.top a{color:#fff}
-.lay{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2.5rem}.toc{position:sticky;top:1rem;align-self:start;margin-top:3rem;display:flex;flex-direction:column;gap:.35rem;font-size:.95rem}.toc a,main a,footer a{color:var(--key)}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
-h2{font-size:1.45rem;line-height:1.4;margin:3rem 0 .9rem}li{margin:.3rem 0}pre{margin:0;padding:.8rem 1rem;background:#16222c;color:#e8eef3;overflow:auto;border-radius:.45rem;font:.88rem/1.7 Consolas,Menlo,monospace}code{font-family:Consolas,Menlo,monospace}:not(pre)>code{background:var(--soft);padding:.1em .35em;border-radius:.25em;overflow-wrap:anywhere}
-.scroll,.shot{overflow-x:auto}.flow{width:100%;min-width:42rem;display:block}figure{margin:0 0 2rem}figcaption{font-weight:700;margin-bottom:.5rem}.shot img{display:block;max-width:100%;height:auto}
-dl{margin:0;border-top:1px solid var(--line)}dl div{display:grid;grid-template-columns:14rem 1fr;gap:1rem;padding:.65rem 0;border-bottom:1px solid var(--line)}dt{font-weight:700}dd{margin:0}.cmds p{margin:0 0 .3rem}.cmds>div{margin-bottom:1.1rem}
-footer{margin-top:4rem!important;padding-top:1.5rem!important;padding-bottom:2.5rem!important;border-top:1px solid var(--line);color:var(--sub)}a:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
-@media(max-width:52rem){.lay{display:block}.toc{position:static;margin-top:1.5rem;flex-direction:row;flex-wrap:wrap;gap:.3rem 1rem}dl div{grid-template-columns:1fr;gap:0}.shot img{max-width:none;width:46rem}.top h1{font-size:2rem}}
-.demo{border:1px solid var(--line);border-radius:.5rem;margin:0 0 1.5rem;overflow:hidden}.demo>div{padding:1.25rem}.demo>.live{border-top:1px solid var(--line)}
-.demo p{margin:.2rem 0 .8rem}.demo>div>:last-child{margin-bottom:0}
-table{border-collapse:collapse;width:100%;font-size:.95rem;margin:0 0 1rem}th,td{border:1px solid var(--line);padding:.45rem .6rem;text-align:left;vertical-align:top}th{background:var(--soft)}
-.scroll{overflow-x:auto}.live label{display:block;margin:0 0 .8rem;font-weight:700}.live input:not([type=checkbox]):not([type=file]):not([type=hidden]):not(.warekiinput-pick),.live textarea,.live select{display:block;width:100%;max-width:26rem;font:inherit;padding:.45rem .6rem;border:1px solid #8a95a3;border-radius:.35rem;background:#fff;color:inherit}
-.live input,.live textarea,.live select{font-weight:400!important}.chips{margin-top:.9rem}.live textarea{max-width:none}.live fieldset{border:1px solid var(--line);border-radius:.35rem;margin:0 0 .8rem}.live fieldset label{display:inline-block;font-weight:400;margin-right:1rem}
-.live [aria-invalid=true]{border-color:#b3261e!important}
-.live>button,.live form>button,.ctl button,.chips button{font:inherit;padding:.4rem 1rem;border:1px solid var(--key);background:var(--key);color:#fff;border-radius:.35rem;cursor:pointer;margin:0 .3rem .4rem 0}.chips button,.ctl button{background:#fff;color:var(--key)}
-button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:3px solid #f0a500;outline-offset:2px}
-.ctl{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:end;margin-top:1rem!important}.ctl label{margin:0}.err{color:#b3261e;font-weight:700}
-output{display:block;white-space:pre-wrap;font-family:Consolas,Menlo,monospace;font-size:.9rem}
-.sheet{border:1px dashed var(--line);padding:1rem;margin-top:.8rem}
-.demo pre{border-radius:0}.start li{margin:.8rem 0}
-.demo h3{font-size:1.15rem;margin:0 0 .3rem}.demo .flow{min-width:0}.live .sheet button,.live li button{font:inherit;padding:.25rem .8rem;border:1px solid var(--key);background:#fff;color:var(--key);border-radius:.35rem;cursor:pointer}
-.top h1{font-family:inherit}.shot.js img{border:1px solid var(--line);border-radius:.5rem}.shot.js img{max-width:100%;width:auto}</style>
-<script>document.addEventListener('DOMContentLoaded',function(){var $=function(i){return document.getElementById(i)};
-document.addEventListener('csvdock:export',function(e){$('lost').textContent=e.detail.unmappable.length?'Shift_JISにないため「〓」に置き換えた文字: '+e.detail.unmappable.join(' '):''});
-function show(r){var h=$('res');h.textContent='';var p=document.createElement('p');p.textContent='文字コード: '+r.encoding+' / '+r.records.length+'件';h.appendChild(p);
-var t=document.createElement('table');var row=function(a,g){var tr=t.insertRow();a.forEach(function(v){var c=document.createElement(g);c.textContent=v;tr.appendChild(c)})};row(r.header,'th');r.rows.slice(0,50).forEach(function(x){row(x,'td')});h.appendChild(t);
-r.warnings.forEach(function(w){var q=document.createElement('p');q.className='err';q.textContent=w.message;h.appendChild(q)});}
-$('file').onchange=function(){if(this.files[0])CsvDock.read(this.files[0]).then(show)};
-$('sample').onclick=function(){show(CsvDock.parse(CsvDock.encode('職員番号,氏名,内線\r\n00012,髙橋 一郎,"201,202"\r\n00013,山田 花子\r\n','sjis').bytes))};});</script>
-<script src="csvdock.js" defer></script></head><body>
-<header class="top"><div class="w"><h1>CsvDock</h1><p class="t">日本の業務CSVを、壊さずに読み書きするライブラリ</p><p>文字コードの判定、Shift_JISでの書き出し、先頭ゼロの保持、数式インジェクション対策を1ファイルにまとめました。データを外部に送らず、ブラウザの中だけで処理します。</p><p class="meta">依存ライブラリなし / 1ファイル（圧縮版 約10KB） / BSD 3-Clause</p><nav><a href="#demo">この場で試す</a><a href="https://github.com/monou-jp/csvdock">GitHub</a><a href="csvdock.min.js" download>圧縮版をダウンロード</a></nav></div></header>
-<div class="w lay"><nav class="toc" aria-label="目次"><a href="#use">こんなときに</a><a href="#flow">使い方の流れ</a><a href="#demo">試す</a><a href="#screen">画面の例</a><a href="#feat">できること</a><a href="#start">導入のしかた</a><a href="#options">指定できる項目</a><a href="#api">JavaScript から使う</a><a href="#notes">注意点</a><a href="#env">動作環境</a></nav><main>
-<h2 id="use">こんなときに</h2><ul><li>書き出した CSV を Excel で開くと、文字化けする</li><li>患者番号や社員番号の先頭の 0 が消えてしまう</li><li>取引先のシステムから、Shift_JIS の CSV が届く</li><li>CSV を外部のサービスに送らずに処理したい</li></ul>
-<h2 id="flow">使い方の流れ</h2><div class="scroll"><img class="flow" src="img/flow.svg" alt="読み込む（csvdock.js を置き、script を1行足す） → ボタンを置く（書き出す表と文字コードを属性で指定） → 保存・読込（ブラウザの中だけで変換して保存する）"></div>
-<h2 id="demo">試す</h2><section class="demo"><div><h3>画面の表をCSVにする</h3><p>Excelでそのまま開ける文字コードで保存します。</p></div><div class="live"><table id="list">
-  <thead><tr><th>患者番号</th><th>氏名</th><th>部屋</th><th>備考</th><th data-csvdock-ignore>操作</th></tr></thead>
-  <tbody>
-    <tr><td>00123</td><td>髙橋 一郎</td><td>3-1</td><td>=1+1</td><td data-csvdock-ignore>編集</td></tr>
-    <tr><td>00124</td><td>𠮷田 花子</td><td>3-2</td><td>家族連絡 済, 要確認</td><td data-csvdock-ignore>編集</td></tr>
-  </tbody>
-</table>
-<button data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-encoding="sjis">Shift_JISで保存</button>
-<button data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-excel-text="true">Excel向けに保存</button>
-<p id="lost" class="err" aria-live="polite"></p></div><pre><code>&lt;table id=&quot;list&quot;&gt;
-  &lt;thead&gt;&lt;tr&gt;&lt;th&gt;患者番号&lt;/th&gt;&lt;th&gt;氏名&lt;/th&gt;&lt;th&gt;部屋&lt;/th&gt;&lt;th&gt;備考&lt;/th&gt;&lt;th data-csvdock-ignore&gt;操作&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;
-  &lt;tbody&gt;
-    &lt;tr&gt;&lt;td&gt;00123&lt;/td&gt;&lt;td&gt;髙橋 一郎&lt;/td&gt;&lt;td&gt;3-1&lt;/td&gt;&lt;td&gt;=1+1&lt;/td&gt;&lt;td data-csvdock-ignore&gt;編集&lt;/td&gt;&lt;/tr&gt;
-    &lt;tr&gt;&lt;td&gt;00124&lt;/td&gt;&lt;td&gt;𠮷田 花子&lt;/td&gt;&lt;td&gt;3-2&lt;/td&gt;&lt;td&gt;家族連絡 済, 要確認&lt;/td&gt;&lt;td data-csvdock-ignore&gt;編集&lt;/td&gt;&lt;/tr&gt;
-  &lt;/tbody&gt;
-&lt;/table&gt;
-&lt;button data-csvdock-export=&quot;#list&quot; data-filename=&quot;一覧_{date}.csv&quot; data-encoding=&quot;sjis&quot;&gt;Shift_JISで保存&lt;/button&gt;
-&lt;button data-csvdock-export=&quot;#list&quot; data-filename=&quot;一覧_{date}.csv&quot; data-excel-text=&quot;true&quot;&gt;Excel向けに保存&lt;/button&gt;</code></pre></section>
-<section class="demo"><div><h3>CSVを読む</h3><p>ファイルを選ぶか、見本を読み込んでください。ファイルはどこにも送信されません。</p></div><div class="live"><input type="file" id="file" accept=".csv,.tsv,.txt" aria-label="CSVファイル">
-<p class="ctl"><button type="button" id="sample">Shift_JISの見本を読み込む</button></p><div id="res" class="scroll"></div></div><pre><code>const r = await CsvDock.read(input.files[0]);
-console.log(r.encoding, r.records, r.warnings);</code></pre></section>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>CsvDock | 日本の業務CSVを、壊さずに読み書きするライブラリ</title>
+<meta name="description" content="文字化け・先頭ゼロの消失・Shift_JISにない文字・数式インジェクション・列ずれ。日本の業務CSVのよくある問題を、ブラウザの中だけで解決する依存なしのJavaScriptライブラリです。">
+<link rel="canonical" href="https://monou-jp.github.io/csvdock/">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b5c7a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="CsvDock | 日本の業務CSVを、壊さずに読み書きするライブラリ">
+<meta property="og:description" content="文字コードの判定、Shift_JISでの書き出し、先頭ゼロの保持、数式インジェクション対策。データを外部に送らず、ブラウザの中だけで処理します。">
+<meta property="og:url" content="https://monou-jp.github.io/csvdock/">
+<meta property="og:image" content="https://monou-jp.github.io/csvdock/img/og.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/site.css">
+<script src="csvdock.js" defer></script>
+<script src="assets/index.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ</a>
+<header class="bar"><div class="w">
+  <a class="logo" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b5c7a"/><path d="M8 9h16M8 16h16M8 23h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="23" cy="23" r="3" fill="#f0a500"/></svg>CsvDock</a>
+  <nav aria-label="サイト内">
+    <a href="#problems">解決できること</a><a href="#uses">用途</a><a href="#demo">試す</a><a href="#start">導入</a><a href="#api">API</a><a href="tool.html">変換ツール</a><a href="https://github.com/monou-jp/csvdock">GitHub</a>
+  </nav>
+</div></header>
 
-<h2 id="screen">画面の例</h2><figure><figcaption>CSV を読み、文字コードと行の問題を知らせる</figcaption><div class="shot js"><img src="img/read.png" alt="CSV を読み、文字コードと行の問題を知らせる" loading="lazy"></div></figure>
-<h2 id="feat">できること</h2><ul><li>UTF-8・Shift_JIS（CP932）・UTF-16・EUC-JP を自動判定して読む</li><li>値はすべて文字列のまま返すので、<code>00123</code> が <code>123</code> にならない</li><li>Shift_JIS・BOMつきUTF-8・UTF-16で書き出せる</li><li>Shift_JISで表せない文字（𠮷・絵文字など）を一覧で知らせる</li><li><code>=</code> や <code>@</code> で始まる値を無害化。<code>-5</code> や <code>+1,200</code> のような数値は変えない</li><li>列数の違い・見出しの重複・引用符の閉じ忘れを、行番号つきで知らせる</li><li>ボタンに属性を付けるだけで、画面の表をCSVにできる</li></ul>
-<h2 id="start">導入のしかた</h2><ol class="start"><li><a href="csvdock.min.js" download>csvdock.min.js</a> をダウンロードして、サイトの中に置く</li><li>HTML に次のように書く（ファイル名は、置いたものに合わせる）</li></ol><pre class="solo"><code>&lt;button data-csvdock-export=&quot;#list&quot; data-filename=&quot;患者一覧_{date}.csv&quot; data-encoding=&quot;sjis&quot;&gt;
+<main id="main">
+<div class="hero"><div class="w">
+  <div>
+    <h1>日本の業務CSVを、<br>壊さずに読み書きする。</h1>
+    <p class="lead">文字コードの判定、Shift_JIS での書き出し、先頭ゼロの保持、数式インジェクション対策を 1 ファイルにまとめた JavaScript ライブラリです。データを外部に送らず、ブラウザの中だけで処理します。</p>
+    <div class="cta">
+      <a class="btn" href="#demo">この場で試す</a>
+      <a class="btn sub" href="tool.html">CSV 点検・変換ツール</a>
+      <a class="btn sub" href="https://github.com/monou-jp/csvdock">GitHub</a>
+    </div>
+    <p class="meta">v<span id="ver">1.1.0</span> ・ 依存ライブラリなし ・ 1 ファイル（圧縮版 約14KB） ・ ブラウザ / Node.js / コマンドライン ・ BSD 3-Clause</p>
+  </div>
+  <img src="img/hero.svg" width="640" height="400" alt="文字化けして先頭の0が消えたCSVが、CsvDockを通ると、Shift_JISと判定され、先頭の0を保ち、数式を無害にした正しい表になる">
+</div></div>
+
+<div class="w">
+<section class="blk" id="problems">
+  <h2>CSV のよくある困りごとを、まとめて解決</h2>
+  <p class="intro">「CSV で出してください」と言われたときに起きる問題の多くは、文字コードと Excel の自動変換が原因です。CsvDock はそれぞれに対策を用意しています。</p>
+  <div class="grid">
+    <div class="card"><p class="bad">Excel で開くと文字化けする</p><h3>BOM つき UTF-8 か Shift_JIS で保存</h3><p>Excel がそのまま開ける文字コードで書き出します。古い Excel や取引先のシステムには Shift_JIS（CP932）を選べます。</p></div>
+    <div class="card"><p class="bad">先頭の 0 が消える</p><h3>値はすべて文字列のまま</h3><p><code>00123</code> を <code>123</code> にしません。Excel 向けには <code>="00123"</code> の形で書き出し、日付や指数への変換も防ぎます。</p></div>
+    <div class="card"><p class="bad">届いた CSV の文字コードがわからない</p><h3>自動で判定して読む</h3><p>UTF-8・Shift_JIS・EUC-JP・UTF-16 を判定します。判定に自信がないときは、警告で知らせます。</p></div>
+    <div class="card"><p class="bad">「𠮷」や絵文字が保存できない</p><h3>置き換えた文字を知らせる</h3><p>Shift_JIS にない文字を「〓」などに置き換え、どの文字だったかを一覧で返します。保存を止めることもできます。</p></div>
+    <div class="card"><p class="bad">セルの値が数式として動く</p><h3>数式インジェクション対策</h3><p><code>=</code> <code>+</code> <code>-</code> <code>@</code> で始まる値の先頭に <code>'</code> を付けて無害にします。<code>-5</code> や <code>+1,200</code> のような数値は変えません。</p></div>
+    <div class="card"><p class="bad">列のずれに気づけない</p><h3>行番号つきで警告</h3><p>列数の違い・見出しの重複・引用符の閉じ忘れを「3行目の列数が違います」のように知らせます。</p></div>
+  </div>
+</section>
+
+<section class="blk" id="local">
+  <h2>データは、ブラウザの外に出ない</h2>
+  <p class="intro">CsvDock は通信をしません。患者名簿や給与データのような個人情報も、利用者の端末の中だけで読み書きします。外部のサービスにアップロードする必要はありません。</p>
+  <div class="wide-img"><img src="img/local.svg" width="960" height="300" alt="CSVファイルは利用者のブラウザの中でCsvDockが読み書きし、画面の表や保存したCSVになる。外部のサーバーには送信しない" loading="lazy"></div>
+</section>
+
+<section class="blk" id="uses">
+  <h2>こんな業務で使えます</h2>
+  <p class="intro">既存の業務システムに、ボタン 1 つで CSV の書き出しを足したり、取り込み前の点検画面を作ったりできます。</p>
+  <div class="uses">
+    <article class="use"><img src="img/photos/hospital.jpg" width="1200" height="800" alt="病院の受付カウンター" loading="lazy"><div><h3>医療・介護</h3><p>患者番号や利用者番号の先頭の 0 を保ったまま、一覧を Excel に出す。レセプトや他システムとの受け渡しに Shift_JIS で保存する。</p><p class="credit">Photo: <a href="https://unsplash.com/@m_dominguez_marketing">Martha Dominguez de Gouveia</a> / <a href="https://unsplash.com/photos/hospital-lobby-reception-with-signage-nMyM7fxpokE">Unsplash</a></p></div></article>
+    <article class="use"><img src="img/photos/office.jpg" width="1200" height="800" alt="積み重なった書類とファイル" loading="lazy"><div><h3>総務・人事・経理</h3><p>職員名簿や経費の一覧を、社内システムの画面からそのまま書き出す。「髙」「﨑」などの機種依存文字も Shift_JIS で保存できる。</p><p class="credit">Photo: <a href="https://unsplash.com/@wesleyphotography">Wesley Tingey</a> / <a href="https://unsplash.com/photos/stacks-of-paper-documents-and-file-folders-snNHKZ-mGfE">Unsplash</a></p></div></article>
+    <article class="use"><img src="img/photos/warehouse.jpg" width="1200" height="800" alt="棚に並んだ段ボール箱" loading="lazy"><div><h3>物流・在庫・受発注</h3><p>取引先から届く CSV の文字コードと列数を、取り込む前に点検する。JAN コードのような長い番号を指数表記にさせない。</p><p class="credit">Photo: <a href="https://unsplash.com/@chuttersnap">CHUTTERSNAP</a> / <a href="https://unsplash.com/photos/brown-cardboard-boxes-on-white-metal-rack-BNBA1h-NgdY">Unsplash</a></p></div></article>
+    <article class="use"><img src="img/photos/laptop.jpg" width="1200" height="800" alt="ノートパソコンで表計算ソフトの表を見ている人" loading="lazy"><div><h3>自治体・教育・社内ツール</h3><p>外部のサービスに送れないデータを、ブラウザだけで変換する。名簿の取り込み画面に、文字化けと列ずれの点検を組み込む。</p><p class="credit">Photo: <a href="https://unsplash.com/@wolfart32">Rodrigo Rodrigues | WOLF Λ R T</a> / <a href="https://unsplash.com/photos/woman-working-on-a-laptop-with-spreadsheet-data-hpbduAj7wew">Unsplash</a></p></div></article>
+  </div>
+</section>
+
+<section class="blk" id="demo">
+  <h2>この場で試す</h2>
+  <p class="intro">このページにも CsvDock を読み込んであります。ファイルはどこにも送信されません。</p>
+
+  <section class="demo" aria-labelledby="d1">
+    <div><h3 id="d1">画面の表を CSV にする</h3><p>ボタンに属性を付けるだけです。<code>𠮷</code> は Shift_JIS にないので、保存すると置き換えた文字を知らせます。</p></div>
+    <div class="live">
+      <div class="scroll"><table id="list">
+        <thead><tr><th>患者番号</th><th>氏名</th><th>部屋</th><th>備考</th><th data-csvdock-ignore>操作</th></tr></thead>
+        <tbody>
+          <tr><td>00123</td><td>髙橋　一郎</td><td>3-1</td><td>=1+1</td><td data-csvdock-ignore>編集</td></tr>
+          <tr><td>00124</td><td>𠮷田 花子</td><td>3-2</td><td>家族連絡 済<br>要確認</td><td data-csvdock-ignore>編集</td></tr>
+          <tr><td>00125</td><td>﨑山 次郎</td><td>4-1</td><td>4月1日 入院</td><td data-csvdock-ignore>編集</td></tr>
+        </tbody>
+      </table></div>
+      <button type="button" data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-encoding="sjis">Shift_JIS で保存</button>
+      <button type="button" data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-excel-text="true">Excel 向けに保存</button>
+      <button type="button" class="sub" data-csvdock-export="#list" data-filename="一覧_{date}.tsv" data-delimiter="tab" data-encoding="utf-8">TSV で保存</button>
+      <p id="lost" class="err" aria-live="polite"></p>
+    </div>
+    <pre><code>&lt;table id="list"&gt;
+  &lt;tr&gt;&lt;th&gt;患者番号&lt;/th&gt;&lt;th&gt;氏名&lt;/th&gt;…&lt;th data-csvdock-ignore&gt;操作&lt;/th&gt;&lt;/tr&gt;
+  …
+&lt;/table&gt;
+&lt;button data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-encoding="sjis"&gt;Shift_JIS で保存&lt;/button&gt;
+&lt;button data-csvdock-export="#list" data-filename="一覧_{date}.csv" data-excel-text="true"&gt;Excel 向けに保存&lt;/button&gt;
+&lt;button data-csvdock-export="#list" data-filename="一覧_{date}.tsv" data-delimiter="tab" data-encoding="utf-8"&gt;TSV で保存&lt;/button&gt;</code></pre>
+  </section>
+
+  <section class="demo" aria-labelledby="d2">
+    <div><h3 id="d2">CSV を読む</h3><p>ファイルを選ぶか、見本を読み込んでください。もっと詳しく調べるには <a href="tool.html">CSV 点検・変換ツール</a> を使ってください。</p></div>
+    <div class="live">
+      <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" aria-label="CSVファイル">
+      <p><button type="button" class="sub" id="sample">Shift_JIS の見本を読み込む</button></p>
+      <div id="res" class="scroll" aria-live="polite"></div>
+    </div>
+    <pre><code>const r = await CsvDock.read(input.files[0]);
+console.log(r.encoding, r.records, r.warnings);</code></pre>
+  </section>
+</section>
+
+<section class="blk" id="screen">
+  <h2>画面の例</h2>
+  <figure class="shot"><img src="img/screenshot-tool.png" width="1160" height="1060" alt="CSV点検・変換ツールの画面。文字コードがshift_jisと判定され、列数の違い、Shift_JISにない文字、数式に見える値が一覧で表示されている" loading="lazy"><figcaption>CSV 点検・変換ツール（このサイトの <a href="tool.html">tool.html</a>）。文字コード・列ずれ・Shift_JIS にない文字・数式に見える値を一度に調べます。</figcaption></figure>
+  <figure class="shot"><img src="img/screenshot-export.png" width="760" height="460" alt="画面の表に保存ボタンが並んでいる見本のページ" loading="lazy"><figcaption>画面の表を保存する見本（リポジトリの <code>examples/export-table.html</code>）</figcaption></figure>
+</section>
+
+<section class="blk" id="features">
+  <h2>できること</h2>
+  <ul class="feat">
+    <li>UTF-8・Shift_JIS（CP932）・EUC-JP・UTF-16 を自動判定して読む</li>
+    <li>値はすべて文字列のまま返す。<code>00123</code> が <code>123</code> にならない</li>
+    <li>Shift_JIS・BOM つき UTF-8・UTF-8・UTF-16 で書き出す</li>
+    <li>Shift_JIS にない文字（𠮷・絵文字など）を一覧で知らせる</li>
+    <li>Mac で入力された「〜」「−」なども Shift_JIS に合わせて書き出す</li>
+    <li><code>=</code> や <code>@</code> で始まる値を無害化。普通の数値は変えない</li>
+    <li>Excel が変えてしまう値（先頭ゼロ・日付風・長い番号）を文字列で書き出す</li>
+    <li>列数の違い・見出しの重複・引用符の閉じ忘れを行番号つきで警告</li>
+    <li>ボタンの属性だけで画面の表を CSV / TSV にする</li>
+    <li>結合セル・入力欄・<code>&lt;br&gt;</code> を含む表にも対応</li>
+    <li>大きなファイルの先頭だけを読む下見（<code>preview</code>）</li>
+    <li>Excel の <code>sep=;</code> 行、BOM なしの UTF-16 にも対応</li>
+    <li>TypeScript の型定義・ES Modules 版・コマンドライン版つき</li>
+    <li>依存ライブラリなし、1 ファイル（圧縮版 約14KB / gzip 約6KB）</li>
+  </ul>
+</section>
+
+<section class="blk" id="start">
+  <h2>導入のしかた</h2>
+  <p class="intro">ビルドの仕組みは要りません。ファイルを 1 つ置いて、<code>&lt;script&gt;</code> を 1 行足すだけです。</p>
+  <div class="wide-img"><img src="img/flow.svg" width="960" height="170" alt="1 読み込む（csvdock.min.js を置き、script を1行足す） → 2 ボタンを置く（書き出す表と文字コードを属性で指定する） → 3 保存・読込（ブラウザの中だけで変換して保存する）" loading="lazy"></div>
+  <p></p>
+  <div class="tabs" role="tablist" aria-label="導入の方法">
+    <button type="button" role="tab" id="t-file" aria-controls="p-file" aria-selected="true">ファイルを置く</button>
+    <button type="button" role="tab" id="t-cdn" aria-controls="p-cdn" aria-selected="false" tabindex="-1">CDN</button>
+    <button type="button" role="tab" id="t-npm" aria-controls="p-npm" aria-selected="false" tabindex="-1">npm</button>
+    <button type="button" role="tab" id="t-cli" aria-controls="p-cli" aria-selected="false" tabindex="-1">コマンドライン</button>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="p-file" aria-labelledby="t-file">
+    <ol class="steps">
+      <li><a href="csvdock.min.js" download>csvdock.min.js</a> をダウンロードして、サイトの中に置く</li>
+      <li>HTML に次のように書く（パスは置いた場所に合わせる）
+<pre><code>&lt;button data-csvdock-export="#list" data-filename="患者一覧_{date}.csv" data-encoding="sjis"&gt;
   CSVで保存
 &lt;/button&gt;
-&lt;script src=&quot;csvdock.js&quot; defer&gt;&lt;/script&gt;</code></pre>
-<p>ファイルを置かずに、CDN から読み込むこともできます。業務システムや、外部に接続できない環境では、ファイルを置く方法を使ってください。</p><pre class="solo"><code>&lt;script src=&quot;https://cdn.jsdelivr.net/gh/monou-jp/csvdock@1.0.0/csvdock.min.js&quot; defer&gt;&lt;/script&gt;</code></pre>
-<h2 id="options">指定できる項目</h2><div class="scroll"><table><thead><tr><th>指定</th><th>既定値</th><th>内容</th></tr></thead><tbody><tr><td><code>data-csvdock-export</code></td><td>なし</td><td>書き出す表のセレクタ</td></tr><tr><td><code>data-filename</code></td><td><code>data.csv</code></td><td><code>{date}</code> は 20261223 の形に置き換わる</td></tr><tr><td><code>data-encoding</code></td><td><code>utf-8-bom</code></td><td><code>sjis</code> / <code>utf-8</code> / <code>utf-16</code></td></tr><tr><td><code>data-excel-text</code></td><td>なし</td><td><code>true</code> でExcelが変えてしまう値だけ、<code>列名,列名</code> で指定列を文字列扱いにする</td></tr><tr><td><code>data-csvdock-ignore</code>（tr・th・td）</td><td>なし</td><td>書き出しから除く</td></tr><tr><td><code>data-csvdock-value</code>（td）</td><td>なし</td><td>表示とは別の値を書き出す</td></tr></tbody></table></div>
-<h2 id="api">JavaScript から使う</h2><pre class="solo"><code>const r = await CsvDock.read(file);      // File を読む（parse(ArrayBuffer | string) もあります）
-r.records;     // [{ 患者番号: &#x27;00123&#x27;, 氏名: &#x27;山田太郎&#x27; }, ...]
-r.encoding;    // &#x27;shift_jis&#x27; など
-r.warnings;    // [{ type, line, message }]
+&lt;script src="/js/csvdock.min.js" defer&gt;&lt;/script&gt;</code></pre></li>
+      <li>ボタンを押すと、<code>#list</code> の表が Shift_JIS の CSV で保存されます</li>
+    </ol>
+    <p>業務システムや、外部に接続できない環境ではこの方法を使ってください。</p>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="p-cdn" aria-labelledby="t-cdn" hidden>
+<pre><code>&lt;script src="https://cdn.jsdelivr.net/gh/monou-jp/csvdock@1.1.0/csvdock.min.js" integrity="sha384-z2cYOtO/wDTsNqHvsugbZXReyc0kG7aMJ6NbaEBeOgZK74bM6ReBZqQpokLNQY3w" crossorigin="anonymous" defer&gt;&lt;/script&gt;</code></pre>
+    <p>版を固定して使ってください。</p>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="p-npm" aria-labelledby="t-npm" hidden>
+<pre><code>npm install github:monou-jp/csvdock#v1.1.0</code></pre>
+<pre><code>// CommonJS
+const CsvDock = require('csvdock');
+// ES Modules / TypeScript（型定義つき）
+import CsvDock, { parse, stringify } from 'csvdock';</code></pre>
+  </div>
+  <div class="tabpanel" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden>
+    <p>Node.js 18 以降で動きます。プロジェクトに入れてから <code>npx csvdock</code> で実行します。</p>
+<pre><code># 文字コード・列ずれ・Shift_JIS にない文字を調べる（警告があれば終了コード 1）
+npx csvdock check 取引先.csv --to sjis --strict
 
-const res = CsvDock.download(&#x27;一覧.csv&#x27;, r.records, { encoding: &#x27;sjis&#x27; });
-if (res.unmappable.length) alert(&#x27;置き換えた文字: &#x27; + res.unmappable.join(&#x27; &#x27;));</code></pre><div class="scroll"><table><thead><tr><th>関数</th><th>主なオプション</th></tr></thead><tbody><tr><td><code>parse(src, opts)</code> / <code>read(file, opts)</code></td><td><code>encoding</code> <code>delimiter</code> <code>header: false</code> <code>trim</code> <code>skipEmpty: false</code> <code>unwrapExcelText: false</code></td></tr><tr><td><code>stringify(data, opts)</code></td><td><code>columns</code> <code>delimiter</code> <code>newline</code> <code>quote: 'all'</code> <code>header: false</code> <code>formula</code> <code>excelText</code></td></tr><tr><td><code>encode(text, encoding, opts)</code></td><td><code>replacement</code>（既定 <code>〓</code>） <code>onUnmappable: 'error'</code></td></tr><tr><td><code>download(name, data, opts)</code> / <code>toBlob(data, opts)</code></td><td>上の2つを合わせたもの</td></tr><tr><td><code>fromTable(table)</code></td><td>表を2次元配列にする</td></tr></tbody></table></div>
-<p><code>formula</code> は <code>escape</code>（既定。先頭に <code>'</code> を付ける）、<code>error</code>、<code>none</code> から選べます。</p>
-<h2 id="notes">注意点</h2><ul><li><code>excelText</code> は <code>="00123"</code> の形で書き出します。<strong>Excelで開くとき専用です。</strong> ほかのシステムに取り込むCSVでは使わないでください。CsvDock で読むと元の値に戻ります。</li><li><code>formula: escape</code> は値の先頭に <code>'</code> を足します。システム間の受け渡しで1文字も変えたくない場合は <code>none</code> にし、受け側で対策してください。</li><li>文字コードの自動判定は、短いファイルでは外れることがあります。推定のときは <code>warnings</code> に <code>guessed-encoding</code> が入ります。<code>encoding</code> で指定すれば確実です。</li><li>全体をメモリに読み込みます。数百MBのファイルには向きません。</li></ul>
-<h2 id="env">動作環境</h2><p>Chrome・Edge・Firefox・Safari の最近の版を想定しています。Internet Explorer では動きません。動作確認は Chromium で行っています。ほかのブラウザで使う場合は、公開前に確認してください。</p>
-</main></div><footer class="w"><p>BSD 3-Clause License / 制作: <a href="https://monou.jp">門王</a></p></footer></body></html>
+# Shift_JIS に変える
+npx csvdock convert in.csv --to sjis -o out.csv
+
+# Excel 向け（BOM つき UTF-8、先頭ゼロを保つ）
+npx csvdock convert in.csv --excel-text -o excel.csv</code></pre>
+    <p class="note">CsvDock は npm のレジストリには公開していません。インストールせずに <code>npx csvdock</code> を実行すると、同じ名前の別のパッケージを実行してしまうおそれがあります。</p>
+  </div>
+</section>
+
+<section class="blk" id="attrs">
+  <h2>ボタンに指定できる属性</h2>
+  <div class="scroll"><table class="tbl-opt"><thead><tr><th>属性</th><th>既定値</th><th>内容</th></tr></thead><tbody>
+    <tr><td><code>data-csvdock-export</code></td><td>なし</td><td>書き出す表のセレクタ</td></tr>
+    <tr><td><code>data-filename</code></td><td><code>data.csv</code></td><td><code>{date}</code> は <code>20261224</code>、<code>{time}</code> は <code>153000</code> の形に置き換わる</td></tr>
+    <tr><td><code>data-encoding</code></td><td><code>utf-8-bom</code></td><td><code>sjis</code> / <code>utf-8</code> / <code>utf-16</code></td></tr>
+    <tr><td><code>data-excel-text</code></td><td>なし</td><td><code>true</code> で Excel が変えてしまう値だけ、<code>列名,列名</code> で指定列を文字列扱いにする</td></tr>
+    <tr><td><code>data-delimiter</code></td><td><code>,</code></td><td><code>tab</code> でタブ区切り</td></tr>
+    <tr><td><code>data-formula</code></td><td><code>escape</code></td><td><code>none</code>（変えない） / <code>error</code>（止める）</td></tr>
+    <tr><td><code>data-quote</code></td><td>なし</td><td><code>all</code> ですべての値を <code>"</code> で囲む</td></tr>
+    <tr><td><code>data-csvdock-ignore</code></td><td>なし</td><td>tr・th・td・セルの中の要素に付けると、書き出しから除く</td></tr>
+    <tr><td><code>data-csvdock-value</code></td><td>なし</td><td>th・td に付けると、表示とは別の値を書き出す</td></tr>
+  </tbody></table></div>
+  <p>セルの中の <code>&lt;br&gt;</code> は改行として、入力欄はその値を書き出します。パスワード欄とファイル選択欄の値は書き出しません。</p>
+  <h3>イベント</h3>
+<pre><code>// 書き出す直前。行やファイル名を変えたり、preventDefault() で取り消したりできる
+document.addEventListener('csvdock:beforeexport', (e) =&gt; {
+  e.detail.rows.push(['', '合計', '120']);
+});
+// 書き出したあと。Shift_JIS にないため置き換えた文字がわかる
+document.addEventListener('csvdock:export', (e) =&gt; {
+  if (e.detail.unmappable.length) alert('置き換えた文字: ' + e.detail.unmappable.join(' '));
+});
+// 表が見つからない、など
+document.addEventListener('csvdock:error', (e) =&gt; alert(e.detail.error.message));</code></pre>
+</section>
+
+<section class="blk" id="api">
+  <h2>JavaScript から使う</h2>
+<pre><code>// 読む（File / Blob）。文字列・ArrayBuffer・Uint8Array なら CsvDock.parse
+const r = await CsvDock.read(file);
+r.records;    // [{ 患者番号: '00123', 氏名: '山田太郎' }, ...]
+r.encoding;   // 'shift_jis' など
+r.warnings;   // [{ type: 'column-count', line: 3, message: '3行目の列数が違います（2列 / 見出し3列）' }]
+
+// 書き出す
+const res = CsvDock.download('一覧.csv', r.records, {
+  encoding: 'sjis',
+  columns: [{ key: '患者番号', label: 'ID' }, '氏名'],
+  excelText: ['ID']
+});
+if (res.unmappable.length) alert('置き換えた文字: ' + res.unmappable.join(' '));</code></pre>
+  <div class="scroll"><table class="tbl-opt"><thead><tr><th>関数</th><th>主なオプション</th></tr></thead><tbody>
+    <tr><td><code>parse(src, opts)</code><br><code>read(file, opts)</code></td><td><code>encoding</code> <code>delimiter</code> <code>header: false</code> <code>trim</code> <code>skipEmpty: false</code> <code>unwrapExcelText: false</code> <code>preview</code> <code>maxWarnings</code></td></tr>
+    <tr><td><code>stringify(data, opts)</code></td><td><code>columns</code> <code>delimiter</code> <code>newline</code> <code>quote: 'all'</code> <code>header: false</code> <code>formula</code> <code>excelText</code></td></tr>
+    <tr><td><code>encode(text, encoding, opts)</code></td><td><code>replacement</code>（既定 <code>〓</code>） <code>onUnmappable: 'error'</code></td></tr>
+    <tr><td><code>download(name, data, opts)</code><br><code>toBlob(data, opts)</code></td><td>上の 2 つを合わせたもの</td></tr>
+    <tr><td><code>decode(bytes, encoding)</code></td><td>バイト列を文字列にする</td></tr>
+    <tr><td><code>fromTable(table)</code></td><td>表を 2 次元配列にする</td></tr>
+  </tbody></table></div>
+  <p>すべてのオプションは <a href="https://github.com/monou-jp/csvdock#api">README</a> と <a href="https://github.com/monou-jp/csvdock/blob/main/csvdock.d.ts">型定義</a> にあります。</p>
+</section>
+
+<section class="blk" id="faq">
+  <h2>注意点・よくある質問</h2>
+  <details><summary><code>excelText</code> はいつ使いますか？</summary><p>Excel で開くファイルだけに使ってください。<code>="00123"</code> の形で書き出すので、ほかのシステムに取り込む CSV では使わないでください。CsvDock で読むと元の値に戻ります。</p></details>
+  <details><summary>先頭に <code>'</code> が付くのを止めたい</summary><p><code>formula: 'escape'</code>（既定）は、数式として動くおそれのある値の先頭に <code>'</code> を足します。システム間の受け渡しで 1 文字も変えたくない場合は <code>formula: 'none'</code>（属性なら <code>data-formula="none"</code>）にし、受け取る側で対策してください。</p></details>
+  <details><summary>文字コードの判定が外れました</summary><p>短いファイルでは外れることがあります。推定のときは <code>warnings</code> に <code>guessed-encoding</code> が入ります。<code>encoding: 'sjis'</code> のように指定すれば確実です。</p></details>
+  <details><summary>大きなファイルは読めますか？</summary><p>全体をメモリに読み込むので、数百 MB のファイルには向きません。下見だけなら <code>preview: 100</code> で先頭だけ読めます。利用者がファイルを選ぶ画面では、<code>file.size</code> で大きさを確かめてから読んでください。</p></details>
+  <details><summary>読み込んだ値を画面に出しても安全ですか？</summary><p>値はファイルに書かれていたままの文字列です。<code>textContent</code> で表示し、<code>innerHTML</code> には入れないでください。</p></details>
+  <details><summary>どのブラウザで動きますか？</summary><p>Chrome・Edge・Firefox・Safari の最近の版です。Internet Explorer では動きません。Node.js は 18 以降で動きます。</p></details>
+</section>
+</div>
+</main>
+
+<footer><div class="w">
+  <p>CsvDock は <a href="https://github.com/monou-jp/csvdock/blob/main/LICENSE">BSD 3-Clause License</a> で公開しています。制作: <a href="https://monou.jp">門王</a></p>
+  <p><a href="https://github.com/monou-jp/csvdock">GitHub</a> ・ <a href="https://github.com/monou-jp/csvdock/blob/main/CHANGELOG.md">変更履歴</a> ・ <a href="https://github.com/monou-jp/csvdock/blob/main/SECURITY.md">セキュリティ</a> ・ <a href="tool.html">CSV 点検・変換ツール</a></p>
+  <p>写真: <a href="https://unsplash.com/">Unsplash</a>（撮影者は各写真の下に記載）</p>
+</div></footer>
+</body>
+</html>

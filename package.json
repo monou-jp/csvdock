@@ -1,22 +1,63 @@
 {
   "name": "csvdock",
-  "version": "1.0.0",
-  "description": "日本の業務CSVを、壊さずに読み書きするライブラリ",
+  "version": "1.1.0",
+  "description": "日本の業務CSVを、壊さずに読み書きするライブラリ（文字コード判定・Shift_JIS書き出し・先頭ゼロ保持・数式インジェクション対策）",
+  "keywords": [
+    "csv",
+    "tsv",
+    "shift_jis",
+    "sjis",
+    "cp932",
+    "excel",
+    "encoding",
+    "csv-injection",
+    "japanese"
+  ],
   "main": "csvdock.js",
+  "module": "csvdock.mjs",
+  "types": "csvdock.d.ts",
+  "exports": {
+    ".": {
+      "types": "./csvdock.d.ts",
+      "import": "./csvdock.mjs",
+      "require": "./csvdock.js"
+    },
+    "./min": "./csvdock.min.js",
+    "./package.json": "./package.json"
+  },
   "unpkg": "csvdock.min.js",
   "jsdelivr": "csvdock.min.js",
+  "bin": {
+    "csvdock": "bin/csvdock.js"
+  },
   "files": [
     "csvdock.js",
-    "csvdock.min.js"
+    "csvdock.min.js",
+    "csvdock.mjs",
+    "csvdock.d.ts",
+    "bin/"
   ],
   "scripts": {
-    "test": "node --test"
+    "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
+    "test": "node --test test/",
+    "prepublishOnly": "npm run build:check && npm test"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/monou-jp/csvdock.git"
   },
+  "bugs": {
+    "url": "https://github.com/monou-jp/csvdock/issues"
+  },
   "homepage": "https://monou-jp.github.io/csvdock/",
   "author": "門王 (https://monou.jp)",
-  "license": "BSD-3-Clause"
+  "license": "BSD-3-Clause",
+  "devDependencies": {
+    "jsdom": "^31.3.0",
+    "terser": "^5.51.4"
+  }
 }

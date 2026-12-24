@@ -1,3 +1,24 @@
 * text=auto eol=lf
 *.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 画像・フォントなど
 *.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+
+# テスト用の CSV は文字コード・改行コードをそのまま保つ
+examples/data/*.csv binary
+test/fixtures/** binary
+
+# 自動生成されたファイル（差分を折りたたむ）
+csvdock.min.js linguist-generated=true -diff
+csvdock.mjs linguist-generated=true
+docs/csvdock.js linguist-generated=true
+docs/csvdock.min.js linguist-generated=true -diff
+package-lock.json linguist-generated=true

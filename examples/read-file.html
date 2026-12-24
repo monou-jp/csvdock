@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CsvDock 見本: CSV を読む</title>
+<style>
+  body { font: 16px/1.7 system-ui, "Yu Gothic UI", Meiryo, sans-serif; margin: 2rem; color: #1b2a36; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #c8d1d9; padding: .4rem .7rem; text-align: left; white-space: pre-wrap; }
+  th { background: #f3f6f8; }
+  .warn { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>CSV を読む</h1>
+<p>ファイルを選ぶと、文字コードを判定して表にします。ファイルはどこにも送信されません。<br>
+  <code>examples/data/</code> に Shift_JIS と UTF-8 の見本があります。</p>
+<input type="file" id="file" accept=".csv,.tsv,.txt">
+<div id="out"></div>
+
+<script src="../csvdock.js"></script>
+<script>
+  var out = document.getElementById('out');
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+  document.getElementById('file').addEventListener('change', async function () {
+    var file = this.files[0];
+    if (!file) return;
+    out.textContent = '';
+    // 下見なので先頭 100 件だけ。全件読むときは preview を外す
+    var r = await CsvDock.read(file, { preview: 100 });
+    out.appendChild(el('p', '文字コード: ' + r.encoding + ' / 区切り: ' + JSON.stringify(r.delimiter) +
+      ' / ' + r.records.length + ' 件' + (r.truncated ? '（先頭のみ）' : '')));
+    r.warnings.forEach(function (w) { out.appendChild(el('p', w.message, 'warn')); });
+
+    // 値は textContent で入れる（CSV の中身を HTML として扱わない）
+    var t = el('table'), tr = t.insertRow();
+    r.header.forEach(function (h) { tr.appendChild(el('th', h)); });
+    r.records.forEach(function (rec) {
+      var row = t.insertRow();
+      r.header.forEach(function (h) { row.insertCell().textContent = rec[h]; });
+    });
+    out.appendChild(t);
+  });
+</script>
+</body>
+</html>
